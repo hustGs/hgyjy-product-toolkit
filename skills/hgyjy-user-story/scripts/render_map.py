@@ -19,6 +19,21 @@ from datetime import datetime
 from html import escape
 
 VALID_PRIORITIES = {"must", "should", "could", "wont", ""}
+VALID_TYPES = {"feature", "process", "ops", "training"}
+VALID_STATUSES = {"unverified", "verified", "delivered", ""}
+
+TYPE_META = {
+    "feature":  {"label": "功能", "color": "#475569"},
+    "process":  {"label": "流程", "color": "#7c3aed"},
+    "ops":      {"label": "运营", "color": "#0e7490"},
+    "training": {"label": "培训", "color": "#b45309"},
+}
+
+STATUS_META = {
+    "unverified": {"label": "待验证", "color": "#ea580c", "bg": "#fff7ed"},
+    "verified":   {"label": "已验证", "color": "#2563eb", "bg": "#eff6ff"},
+    "delivered":  {"label": "已交付", "color": "#16a34a", "bg": "#f0fdf4"},
+}
 
 PRIORITY_META = {
     "must":   {"label": "Must",   "color": "#dc2626", "bg": "#fef2f2", "border": "#fca5a5"},
@@ -84,6 +99,12 @@ def validate_data(data):
             rel = ft.get("release", "")
             if rel and rel not in release_names:
                 errors.append(f"{tag} '{ft['name']}': 未定义版本 '{rel}'")
+            tp = ft.get("type") or "feature"
+            if tp not in VALID_TYPES:
+                errors.append(f"{tag} '{ft['name']}': 非法类型 '{tp}'")
+            st = ft.get("status") or ""
+            if st not in VALID_STATUSES:
+                errors.append(f"{tag} '{ft['name']}': 非法状态 '{st}'")
     return errors
 
 
@@ -127,6 +148,16 @@ def generate_html(data):
         backlog = sum(1 for f in all_features if not f.get("release"))
         if backlog:
             parts.append(f'<span class="stat-item">未规划: <b>{backlog}</b></span>')
+        unverified = sum(1 for f in all_features if f.get("status") == "unverified")
+        delivered = sum(1 for f in all_features if f.get("status") == "delivered")
+        nonfeature = sum(1 for f in all_features if (f.get("type") or "feature") != "feature")
+        if unverified:
+            parts.append('<span class="stat-sep">|</span>')
+            parts.append(f'<span class="stat-item" style="color:#ea580c">待验证: <b>{unverified}</b></span>')
+        if delivered:
+            parts.append(f'<span class="stat-item" style="color:#16a34a">已交付: <b>{delivered}</b></span>')
+        if nonfeature:
+            parts.append(f'<span class="stat-item">非功能(流程/运营/培训): <b>{nonfeature}</b></span>')
         return "\n".join(parts)
 
     def _req_panel():
@@ -134,7 +165,11 @@ def generate_html(data):
             f'<div class="req-row"><span class="req-label">{label}</span>'
             f'<span class="req-value">{escape(req.get(key) or "—")}</span></div>'
             for key, label in REQ_FIELDS)
-        return f'<details class="req-panel" open><summary>原始需求</summary>{rows}</details>'
+        bindings = "".join(
+            f'<div class="req-row"><span class="req-label">{label}</span>'
+            f'<span class="req-value">{escape(data.get(key) or "—")}</span></div>'
+            for key, label in (("scenario_id", "场景ID"), ("source_journey", "来源旅程图")))
+        return f'<details class="req-panel" open><summary>原始需求</summary>{bindings}{rows}</details>'
 
     def _journey_row():
         cells = []
@@ -142,30 +177,45 @@ def generate_html(data):
             color = JOURNEY_PALETTE[ji % len(JOURNEY_PALETTE)]
             n = len(j.get("features", [])) + sum(len(b.get("features", []))
                                                  for b in j.get("behaviors", []))
+            desc = j.get("description") or ""
+            desc_html = (f'<div class="journey-desc">{escape(desc)}</div>' if desc else "")
             cells.append(
                 f'<div class="journey-cell" style="width:{col_w}px;background:{color}">'
                 f'<div class="journey-name">{escape(j["name"])}</div>'
-                f'<div class="journey-count">{n} 个特性</div></div>')
+                f'<div class="journey-count">{n} 个特性</div>{desc_html}</div>')
         return "".join(cells)
 
     def _feature_card(ft):
         pri = ft.get("priority", "")
         m = PRIORITY_META.get(pri, PRIORITY_META[""])
         name = escape(ft.get("name", ""))
+        tp = ft.get("type") or "feature"
+        st = ft.get("status") or ""
         body = (_kv("Who", ft.get("who"))
                 + _kv("What", ft.get("what"))
                 + _kv("When", ft.get("when"))
                 + _kv("Why", ft.get("why"))
                 + _kv("DoD", ft.get("dod"))
+                + _kv("类型", TYPE_META.get(tp, TYPE_META["feature"])["label"] if tp != "feature" else "")
+                + _kv("状态", STATUS_META.get(st, {}).get("label", ""))
+                + _kv("溯源", ft.get("origin"))
                 + _kv("补充", ft.get("description")))
         body_html = f'<div class="card-body">{body}</div>' if body else ""
         pri_html = (f'<span class="card-pri" style="color:{m["color"]}">{escape(m["label"])}</span>'
                     if pri else "")
+        badges = ""
+        if tp != "feature":
+            tm = TYPE_META.get(tp, TYPE_META["feature"])
+            badges += f'<span class="card-tag" style="color:{tm["color"]};border-color:{tm["color"]}">{tm["label"]}</span>'
+        if st in STATUS_META:
+            sm = STATUS_META[st]
+            badges += (f'<span class="card-tag" style="color:{sm["color"]};'
+                       f'background:{sm["bg"]};border-color:{sm["color"]}">{sm["label"]}</span>')
         return (
             f'<details class="story-card" style="border-left:4px solid {m["color"]};'
             f'background:{m["bg"]};border-top:1px solid {m["border"]};'
             f'border-right:1px solid {m["border"]};border-bottom:1px solid {m["border"]}">'
-            f'<summary><span class="card-title">{name}</span>{pri_html}</summary>'
+            f'<summary><span class="card-title">{name}</span>{badges}{pri_html}</summary>'
             f'{body_html}</details>')
 
     def _release_sections():
@@ -240,6 +290,10 @@ font-size:.82rem}}
 margin-right:4px;text-align:center}}
 .journey-name{{font-size:.92rem}}
 .journey-count{{font-size:.7rem;font-weight:400;opacity:.85;margin-top:2px}}
+.journey-desc{{font-size:.68rem;font-weight:400;opacity:.8;margin-top:4px;line-height:1.35;
+display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+.card-tag{{font-size:.64rem;font-weight:600;flex:0 0 auto;padding:0 5px;border-radius:4px;
+border:1px solid;line-height:1.6}}
 .behavior-label{{font-size:.72rem;font-weight:700;color:#475569;background:#e2e8f0;
 border-radius:4px;padding:2px 8px;margin:2px 0}}
 .release-section{{margin-top:0}}

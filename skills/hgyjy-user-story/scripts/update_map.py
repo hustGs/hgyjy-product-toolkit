@@ -16,12 +16,17 @@ import json
 import sys
 
 VALID_PRIORITIES = {"must", "should", "could", "wont"}
+# 机会点类型分流：feature=软件功能（默认），process=流程改造，ops=运营/服务，training=培训/文档
+VALID_TYPES = {"feature", "process", "ops", "training"}
+# 生命周期：""=正常，unverified=源自假设阶段·待验证，verified=已验证，delivered=已交付（可回写旅程图）
+VALID_STATUSES = {"unverified", "verified", "delivered"}
 
 REQUIREMENT_FIELDS = ("name", "source", "scenario", "pain_points",
                       "goals", "solution", "value", "dod")
+MAP_BINDING_FIELDS = ("scenario_id", "source_journey")
 
 FEATURE_FIELDS = ("name", "who", "what", "when", "why", "dod",
-                  "priority", "release", "description")
+                  "priority", "release", "description", "type", "status", "origin")
 
 
 class OpError(Exception):
@@ -103,6 +108,16 @@ def _check_priority(priority):
         raise OpError(f"优先级 '{priority}' 非法，只能是: must/should/could/wont")
 
 
+def _check_type(type_):
+    if type_ not in (None, "") and type_ not in VALID_TYPES:
+        raise OpError(f"类型 '{type_}' 非法，只能是: feature/process/ops/training")
+
+
+def _check_status(status):
+    if status not in (None, "") and status not in VALID_STATUSES:
+        raise OpError(f"状态 '{status}' 非法，只能是: unverified/verified/delivered")
+
+
 # ---------------- 操作实现 ----------------
 
 def op_init(data, args, path, force):
@@ -112,6 +127,8 @@ def op_init(data, args, path, force):
     if not name:
         raise OpError("init 需要 name（原始需求名称）")
     data = {
+        "scenario_id": _s(args.get("scenario_id"), "scenario_id") or "",
+        "source_journey": _s(args.get("source_journey"), "source_journey") or "",
         "requirement": {k: (name if k == "name" else "") for k in REQUIREMENT_FIELDS},
         "releases": [],
         "journeys": [],
@@ -145,6 +162,20 @@ def op_set_requirement(data, args):
     return data, "更新原始需求字段: " + ", ".join(label[c] for c in changed)
 
 
+def op_set_binding(data, args):
+    changed = []
+    for key in MAP_BINDING_FIELDS:
+        if key in args:
+            value = _s(args.get(key), key)
+            if value is None:
+                raise OpError(f"字段 '{key}' 不能为空")
+            data[key] = value
+            changed.append(key)
+    if not changed:
+        raise OpError("set_binding 至少提供 scenario_id/source_journey 之一")
+    return data, "更新地图绑定: " + ", ".join(changed)
+
+
 def op_add_release(data, args):
     _req(args, "name")
     name = _s(args["name"], "name")
@@ -160,8 +191,19 @@ def op_add_journey(data, args):
     name = _s(args["name"], "name")
     if any(j["name"] == name for j in data["journeys"]):
         raise OpError(f"旅程步骤重复: '{name}'")
-    data["journeys"].append({"name": name, "features": [], "behaviors": []})
+    data["journeys"].append({"name": name,
+                             "description": _s(args.get("description"), "description") or "",
+                             "features": [], "behaviors": []})
     return data, f"+ 旅程步骤「{name}」"
+
+
+def op_set_journey(data, args):
+    _req(args, "journey")
+    j = _find_journey(data, args["journey"])
+    if "description" not in args:
+        raise OpError("set_journey 目前只支持修改 description")
+    j["description"] = _s(args.get("description"), "description") or ""
+    return data, f"~ 旅程步骤「{j['name']}」更新描述"
 
 
 def op_add_behavior(data, args):
@@ -256,6 +298,11 @@ def op_add_feature(data, args):
     _check_priority(ft["priority"])
     ft["release"] = _s(args.get("release"), "release")
     _check_release(data, ft["release"])
+    ft["type"] = _s(args.get("type"), "type") or "feature"
+    _check_type(ft["type"])
+    ft["status"] = _s(args.get("status"), "status") or ""
+    _check_status(ft["status"])
+    ft["origin"] = _s(args.get("origin"), "origin") or ""
     target.append(ft)
     tags = []
     if behavior:
@@ -272,7 +319,7 @@ def op_set_feature(data, args):
     j = _find_journey(data, args["journey"])
     ft = _find_feature(j, args["feature"])
     changed = []
-    for k in ("who", "when", "why", "dod", "description", "what"):
+    for k in ("who", "when", "why", "dod", "description", "what", "origin"):
         if k in args:
             v = _s(args.get(k), k)
             if v is None:
@@ -289,6 +336,16 @@ def op_set_feature(data, args):
         _check_release(data, v)
         ft["release"] = v
         changed.append("release")
+    if "type" in args:
+        v = _s(args.get("type"), "type") or "feature"
+        _check_type(v)
+        ft["type"] = v
+        changed.append("type")
+    if "status" in args:
+        v = _s(args.get("status"), "status") or ""
+        _check_status(v)
+        ft["status"] = v
+        changed.append("status")
     if not changed:
         raise OpError("set_feature 未提供任何字段")
     return data, f"~ 功能特性「{ft['name']}」更新字段: {', '.join(changed)}"
@@ -296,8 +353,10 @@ def op_set_feature(data, args):
 
 DISPATCH = {
     "set_requirement": op_set_requirement,
+    "set_binding": op_set_binding,
     "add_release": op_add_release,
     "add_journey": op_add_journey,
+    "set_journey": op_set_journey,
     "add_behavior": op_add_behavior,
     "rename": op_rename,
     "delete": op_delete,
