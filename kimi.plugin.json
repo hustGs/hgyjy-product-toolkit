@@ -1,23 +1,36 @@
 {
   "name": "hgyjy-product-toolkit",
-  "version": "1.0.1",
-  "description": "对话式用户故事地图与用户旅程图工具包：原始需求拆解、版本规划、体验诊断一体化，支持旅程图结论一键导入故事地图",
-  "keywords": ["用户故事地图", "用户旅程图", "需求拆解", "产品规划", "user story map", "user journey map"],
+  "version": "1.8.0",
+  "description": "对话式产品设计主流程工具包：六阶段自动补前置；新增技术方案设计，高风险 spike 先于架构定稿，产出模块、接口、数据结构、概要/详细设计与选型记录；每场景一旅程一故事地图；设计验证支持多 Agent 专家会审与证据边界",
+  "keywords": [
+    "产品设计主流程",
+    "需求发现",
+    "需求分析",
+    "概念设计",
+    "交互设计",
+    "技术方案设计",
+    "技术选型",
+    "spike",
+    "设计验证",
+    "多Agent专家会审",
+    "用户故事地图",
+    "用户旅程图"
+  ],
   "author": "hgyjy",
   "license": "MIT",
   "skills": "./skills/",
-  "skillInstructions": "本插件包含两个技能，按需加载，互不依赖：\n1. hgyjy-user-story（用户故事地图）：当用户要梳理原始需求、做需求拆解与版本规划时使用。一张地图对应一个原始需求（七要素），方案拆成用户旅程骨干，功能特性带 Who/What/When/Why/DoD 与优先级/版本。所有状态变更必须通过 scripts/update_map.py 的结构化指令完成，禁止直接编辑 story_map.json；渲染用 scripts/render_map.py。\n2. hgyjy-user-journey（用户旅程图）：当用户要分析某角色在某场景下的体验、画情绪曲线、找痛点与机会点时使用。一张图锁定一个角色×一段场景，每阶段内容必须标注事实/假设；状态变更走 scripts/update_journey.py，渲染用 scripts/render_journey.py。\n3. 桥接：旅程图的机会点可经 scripts/import_journey.py 生成故事地图草稿指令，导入前必须向用户转述审阅摘要与待验证清单，确认后再执行。\n4. 所有脚本一律用 python3 显式调用（如 python3 scripts/update_map.py），不要用 ./ 执行。",
+  "skillInstructions": "本插件以 hgyjy-product-flow 为主入口：需求发现→需求分析→概念设计→交互设计→技术方案设计→设计验证。从任一阶段进入都先用 scripts/flow.py check 检查前置，按 execution_plan 自动补建缺失、未登记、修改、过期或待返工阶段，禁止越级完成。字段契约见 hgyjy-product-flow/references/contracts.md。需求发现组织访谈、现场观察、竞品与埋点分析，产出画像、场景、JTBD 与痛点。需求分析明确目标用户、核心价值主张和不做什么，产出 PRD 骨架、MoSCoW 需求优先级表与验收草案，不生成地图。概念设计确定产品长什么样、怎么组织，遍历全部 discovery scenarios，严格按一个场景→一张旅程图→一张故事地图在 scenarios/<场景ID>/ 建图，并产出功能架构、信息架构、核心流程和草图/纸面概念原型。技术方案设计把产品规格翻译成模块、接口、数据结构和关键选型，每个高风险点先登记 spike/原型验证；不得伪造 benchmark，预研未完成时架构保持 draft、关联选型保持 provisional。设计验证组织领域、产品、交互、技术、测试五类专家会审，有真实子 Agent 时记录唯一 agent_id 并标 multi_agent，否则标 single_agent_roleplay；主评审逐条处置原始发现、记录冲突仲裁并回链主发现，ai_expert_review 不能单独支撑 passed/conditional。自动补建只基于已有材料形成草稿，不得伪造研究执行、用户事实、子 Agent、测试与通过结论。project_flow.json 只能由 flow.py 修改；journey_map.json 与 story_map.json 由各自更新脚本修改；阶段 JSON 用 render_artifact.py 生成 Markdown 审阅稿。所有脚本用 python3 显式调用。",
   "interface": {
     "displayName": "hgyjy 产品工具包",
-    "shortDescription": "故事地图与旅程图双件套",
-    "longDescription": "面向产品设计人员的双图工具包。用户故事地图把一个原始需求按七要素结构化，方案拆成用户旅程骨干，功能特性落到 Who/What/When/Why/DoD，支持 MoSCoW 优先级与版本泳道，输出自包含 HTML 地图；用户旅程图按 NNGroup 五要素梳理角色×场景体验，逐阶段填写行动、触点、想法、情绪、痛点、机会点并强制标注事实与假设，绘制情绪曲线与关键时刻。旅程图的机会点可一键导入为故事地图的功能特性草稿，体验诊断结论直接衔接需求拆解与版本排期。状态全程落盘为 JSON 单一事实源，脚本校验原子执行，随时重渲染。",
+    "shortDescription": "产品设计全流程工具包",
+    "longDescription": "覆盖需求发现、需求分析、概念设计、交互设计、技术方案设计和设计验证，并自动补齐前置。概念设计强制每个场景各有一张旅程图和一张故事地图；技术方案设计产出模块、接口、数据结构、概要/详细设计与选型记录，高风险点先做 spike，预研未完成不得定稿；设计验证支持多 Agent 五角色会审、冲突仲裁与溯源，AI 会审不能单独作为通过证据。",
     "developerName": "hgyjy",
     "iconUrl": "https://cdn.jsdelivr.net/npm/@tabler/icons@3.31.0/icons/outline/map-2.svg",
     "category": "PRODUCTIVITY",
     "tryPrompts": [
-      "帮我梳理一个原始需求并做用户故事地图",
-      "分析一下这个角色在这段场景下的用户旅程",
-      "把旅程图的机会点导入成故事地图"
+      "按完整产品设计主流程分析这个需求",
+      "我要做交互设计，缺少的前置流程自动补上",
+      "检查这个项目目前缺哪些阶段和工件"
     ],
     "brandColor": {
       "light": "#1783FF",
@@ -26,6 +39,34 @@
     "defaultLocale": "zh-CN",
     "locales": "./locales/",
     "skillOverrides": {
+      "hgyjy-product-flow": {
+        "displayName": "产品设计主流程",
+        "description": "六阶段编排、自动补前置、工件门槛与验证返工"
+      },
+      "hgyjy-requirement-discovery": {
+        "displayName": "需求发现",
+        "description": "四类研究组织，画像、多场景清单、JTBD 与痛点溯源"
+      },
+      "hgyjy-requirement-analysis": {
+        "displayName": "需求分析",
+        "description": "目标用户、价值主张、PRD 骨架、优先级与验收草案"
+      },
+      "hgyjy-concept-design": {
+        "displayName": "概念设计",
+        "description": "每场景一旅程一故事地图，产品架构、核心流程与概念原型"
+      },
+      "hgyjy-interaction-design": {
+        "displayName": "交互设计",
+        "description": "页面、交互流、组件行为与异常状态规格"
+      },
+      "hgyjy-technical-solution-design": {
+        "displayName": "技术方案设计",
+        "description": "高风险spike先行，模块接口数据结构与选型文档"
+      },
+      "hgyjy-design-validation": {
+        "displayName": "设计验证",
+        "description": "多Agent五角色会审、冲突仲裁、证据结论与返工"
+      },
       "hgyjy-user-story": {
         "displayName": "用户故事地图",
         "description": "对话式梳理原始需求，按旅程骨干拆解功能特性并规划版本"

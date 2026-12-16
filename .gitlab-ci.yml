@@ -28,7 +28,7 @@ package:
     # .kplugin 即 zip 包：manifest + locales + skills，文件位于压缩包根部
     # （发布平台要求 kimi.plugin.json 在根），排除仓库与 CI 自身文件
     - zip -r "dist/hgyjy-product-toolkit-${VERSION}.kplugin" . -x ".git/*"
-      "ci/*" ".gitlab-ci.yml" "dist/*" "README.md"
+      "ci/*" ".github/*" ".gitlab-ci.yml" "dist/*" "README.md" "*/__pycache__/*"
     - unzip -l "dist/hgyjy-product-toolkit-${VERSION}.kplugin"
   artifacts:
     paths:
@@ -36,7 +36,7 @@ package:
   release:
     tag_name: "$CI_COMMIT_TAG"
     name: "$CI_COMMIT_TAG"
-    description: "hgyjy-product-toolkit v${VERSION} —— 故事地图×旅程图双件套"
+    description: "hgyjy-product-toolkit v${VERSION} —— 产品设计六阶段主流程"
     assets:
       links:
         - name: "hgyjy-product-toolkit.kplugin"

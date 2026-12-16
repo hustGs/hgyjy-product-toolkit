@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # hgyjy-product-toolkit 跨 harness 安装脚本
-# 把 skills/ 下的两个 skill 链接（或拷贝）到目标工具的技能发现目录。
+# 把 skills/ 下的全部 skill 链接（或拷贝）到目标工具的技能发现目录。
 #
 # 用法:
 #   ./install.sh                 # 安装到 claude-code + opencode，全局
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILLS=(hgyjy-user-story hgyjy-user-journey)
+SKILLS=(hgyjy-product-flow hgyjy-requirement-discovery hgyjy-requirement-analysis hgyjy-concept-design hgyjy-interaction-design hgyjy-technical-solution-design hgyjy-design-validation hgyjy-user-story hgyjy-user-journey)
 
 TARGETS="${1:-all}"
 SCOPE="global"
