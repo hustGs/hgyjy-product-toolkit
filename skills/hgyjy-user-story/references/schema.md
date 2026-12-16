@@ -12,16 +12,19 @@
 
 ```json
 {
+  "scenario_id": "S1",
+  "source_journey": "工艺工程师首件缺陷排查",
   "requirement": {
     "name": "", "source": "", "scenario": "", "pain_points": "",
     "goals": "", "solution": "", "value": "", "dod": ""
   },
   "releases": [{"name": "", "description": ""}],
   "journeys": [
-    {"name": "", "features": [], "behaviors": [
+    {"name": "", "description": "", "features": [], "behaviors": [
       {"name": "", "features": [
         {"name": "", "who": "", "what": "", "when": "", "why": "",
-         "dod": "", "priority": "", "release": "", "description": ""}
+         "dod": "", "priority": "", "release": "", "description": "",
+         "type": "feature", "status": "", "origin": ""}
       ]}
     ]}
   ]
@@ -29,6 +32,13 @@
 ```
 
 ## 2. 字段说明
+
+### 顶层地图绑定
+
+| 字段 | 含义 | 必填 |
+|------|------|------|
+| `scenario_id` | 来源使用场景 ID | 主流程必填，须与旅程图一致 |
+| `source_journey` | 来源旅程图 `journey.name` | 主流程必填；一张故事地图只能绑定一张旅程图 |
 
 ### requirement（原始需求，一图一条）
 
@@ -48,6 +58,7 @@
 | 字段 | 含义 | 备注 |
 |------|------|------|
 | `journeys[].name` | 旅程步骤名称 | 地图内唯一 |
+| `journeys[].description` | 旅程步骤描述（导入时承接旅程图阶段 goal） | 可选，渲染在骨干列头 |
 | `journeys[].features` | 直接挂在旅程下的功能特性 | 不细分行为时使用；与 behaviors 可共存但不推荐混用 |
 | `journeys[].behaviors` | 用户行为层（可选） | 每个行为含 `name`（旅程内唯一）+ `features[]` |
 
@@ -66,6 +77,9 @@
 | `priority` | `must` / `should` / `could` / `wont` | 可选 |
 | `release` | 版本名，必须已存在于 `releases` | 可选 |
 | `description` | 补充说明 | 可选 |
+| `type` | 类型分流：`feature`（软件功能，默认）/ `process`（流程改造）/ `ops`（运营服务）/ `training`（培训文档） | 可选，非 feature 渲染类型徽标 |
+| `status` | 生命周期：`""`（默认）/ `unverified`（源自假设·待验证）/ `verified`（已验证）/ `delivered`（已交付） | 可选，渲染状态徽标；delivered 可被 export 回写 |
+| `origin` | 溯源字符串 `"<旅程图名>#<阶段名>"`（import 自动写入） | 可选，export_to_journey.py 回写定位依据 |
 
 ## 3. 完整示例
 
@@ -115,19 +129,21 @@
 
 | op | 必填 | 可选 | 说明 |
 |----|------|------|------|
-| `init` | `name` | `releases[]` | 创建文件；必须单独作为唯一一条指令 |
+| `init` | `name` | `releases[]`、`scenario_id`、`source_journey` | 创建文件；必须单独作为唯一一条指令 |
 | `set_requirement` | 七要素中至少一个 | — | 更新原始需求字段 |
+| `set_binding` | `scenario_id`/`source_journey` 至少一个 | — | 更新地图绑定；主流程中必须始终与场景和来源旅程一致 |
 | `add_release` | `name` | `description` | 定义版本 |
-| `add_journey` | `name` | — | 添加旅程步骤（不可重名） |
+| `add_journey` | `name` | `description` | 添加旅程步骤（不可重名） |
+| `set_journey` | `journey`、`description` | — | 修改旅程步骤描述 |
 | `add_behavior` | `journey`、`name` | — | 在旅程下添加用户行为（旅程内不可重名） |
 | `rename` | `type`、`new_name` | `journey`、`behavior`/`feature` | type=journey 时需 `journey`；type=behavior 时需 `journey`+`behavior`；type=feature 时需 `journey`+`feature` |
 | `delete` | `type` | `journey`、`behavior`/`feature` | 删除旅程/行为会级联删除其下全部功能特性 |
-| `add_feature` | `journey`、`name` | `behavior`（挂到行为下）、`who`、`what`、`when`、`why`、`dod`、`priority`、`release`、`description` | 同一旅程内特性不可重名 |
-| `set_feature` | `journey`、`feature` + 至少一个待改字段 | `who`、`what`、`when`、`why`、`dod`、`priority`、`release`、`description` | 修改功能特性字段 |
+| `add_feature` | `journey`、`name` | `behavior`（挂到行为下）、`who`、`what`、`when`、`why`、`dod`、`priority`、`release`、`description`、`type`、`status`、`origin` | 同一旅程内特性不可重名 |
+| `set_feature` | `journey`、`feature` + 至少一个待改字段 | `who`、`what`、`when`、`why`、`dod`、`priority`、`release`、`description`、`type`、`status`、`origin` | 修改功能特性字段 |
 
-校验规则：priority 只能是 must/should/could/wont（缺省为 "" 未规划，渲染为"未规划"统计）；release 必须已定义；所有名称非空且不重复。
+校验规则：priority 只能是 must/should/could/wont（缺省为 "" 未规划，渲染为"未规划"统计）；type 只能是 feature/process/ops/training；status 只能是 unverified/verified/delivered（缺省 ""）；release 必须已定义；所有名称非空且不重复。
 
-## 4.5 import_journey.py — 从旅程图导入草稿
+## 4.5 import_journey.py — 从旅程图导入草稿（v1.1 完整版）
 
 读 hgyjy-user-journey 的 `journey_map.json`，生成**草稿**变更指令（裸 JSON 数组，可直接喂给 update_map.py），不直接改状态。
 
@@ -138,10 +154,45 @@ python3 scripts/update_map.py --file story_map.json --changes "$(cat draft_ops.j
 ```
 
 - `--story` 缺省 `./story_map.json`；文件不存在时脚本自动调用 update_map.py init。
+- 一张旅程图只能导入一张故事地图；`--stages` 已禁用，不再支持按阶段拆图。需要拆分时，先拆成不同使用场景，再分别建立旅程图。
+- `--no-behaviors`：关闭行为骨架生成（默认按阶段 actions 生成 add_behavior）。
 - 幂等：已存在的旅程、已导入过的机会点（按 what 原文判定）自动跳过；已填的原始需求字段只补空、不覆盖。
-- 特性命名：机会点原文截断到 24 字符，同旅程内自动去重（重名追加 `(2)`…）。
+- 跨旅程查重：同旅程内 what 原文相同自动跳过；跨旅程原文相同或高度相似（SequenceMatcher ≥ 0.7）在摘要中提示疑似重复，**只提示不合并**。
+- 特性命名：机会点原文截断到 24 字符（优先在标点边界截断），同旅程内自动去重（重名追加 `(2)`…）。
 - 输出 JSON 到 `--output`（或 stdout）；审阅提示与"待验证清单"打印到 stderr，导入前必须转述给用户。
-- 映射明细见 SKILL.md「阶段 0」。
+
+映射明细（v1.1）：
+
+| 旅程图字段 | → 故事地图 |
+|---|---|
+| journey.scenario_id + journey.name | 顶层 scenario_id + source_journey（一对一绑定） |
+| persona + scenario | requirement.scenario（带【源自旅程图】出处） |
+| 各阶段 pain_points 汇总 | requirement.pain_points（按阶段分组） |
+| expectations | requirement.goals |
+| 阶段名 + goal | add_journey（description=goal，名词短语须改动词短语） |
+| 阶段 actions[] | add_behavior 行为骨架（特性默认挂旅程级，审阅时可迁移） |
+| 阶段 opportunities[] | add_feature：what=原文、why=同阶段痛点、who=persona、when="（阶段名）阶段"、dod=痛点逐条「不再出现」（量化指标待补） |
+| 机会点关键词 | type 分类：培训/教程/手册→training；流程/审批/制度→process；运营/巡检/回访→ops；其余 feature。非 feature 在摘要中单独提醒 |
+| 阶段 emotion ≤ -1（低谷）或 = 2（峰值保护） | 特性预填 priority=must（可推翻，同阶段共享信号需人工收敛） |
+| 阶段 evidence==hypothesis | status=unverified + description 标注待验证 |
+| 每条导入特性 | origin="旅程图名#阶段名"（回写定位依据） |
+| moments[] | 审阅提示；文本含阶段名时提示该阶段含关键时刻、建议优先排期 |
+
+## 4.6 export_to_journey.py — 交付状态回写旅程图（闭环）
+
+读 story_map.json + journey_map.json，生成 journey 侧**草稿**指令，审阅后交 update_journey.py 执行。
+
+```bash
+python3 scripts/export_to_journey.py --story story_map.json --journey journey_map.json \
+    --output backwrite_ops.json
+python3 ../hgyjy-user-journey/scripts/update_journey.py --file journey_map.json \
+    --changes "$(cat backwrite_ops.json)"
+```
+
+- 特性 `status=delivered` 且有 `origin` → 定位 journey 侧同名阶段，该特性 why 中引用的阶段痛点生成 `resolve_pain` 草稿（痛点移入 `resolved_pains`，图上划线标绿），并提示复评该阶段情绪。
+- 特性 `status=unverified` → 列入待验证清单（不生成指令）：人工验证后 story 侧 `set_feature status=verified` + journey 侧 `set_stage evidence=fact`。
+- 幂等：已 resolved 的痛点跳过；origin 图名不符时按阶段名继续匹配并 warning。
+- 完整闭环：journey → import（写 origin/status）→ story → 交付后 `set_feature status=delivered` → export → journey `resolve_pain` → 渲染可见「已解决痛点」。
 
 ## 5. 变更指令示例
 
