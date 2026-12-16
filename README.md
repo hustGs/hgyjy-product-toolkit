@@ -83,7 +83,7 @@ bash install.sh all --project    # 装到当前项目
 | 工具 | 全局发现路径 | 项目级 |
 |------|-------------|--------|
 | Claude Code | `~/.claude/skills/<name>/` | `.claude/skills/<name>/` |
-| OpenCode | `~/.config/opencode/skills/<name>/`（兼容 `~/.claude/skills/`） | `.opencode/skills/<name>/`（兼容 `~/.claude/skills/`） |
+| OpenCode | `~/.config/opencode/skills/<name>/`（兼容 `~/.claude/skills/`） | `.opencode/skills/<name>/`（兼容 `.claude/skills/`） |
 | WorkBuddy | `~/.workbuddy/skills/<name>/` | `.workbuddy/skills/<name>/` |
 
 WorkBuddy 也可在技能面板上传各 skill 目录的 zip。OpenCode / WorkBuddy 添加后需重启会话；WorkBuddy 执行脚本用 `${CODEBUDDY_SKILL_DIR}` 全路径。Kimi 侧通过插件页「版本历史」切换，其余工具用 `git pull` 或重装。
