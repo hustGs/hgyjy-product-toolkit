@@ -11,10 +11,11 @@ description: "通过对话引导产品设计人员梳理用户旅程（user jour
 
 ## 核心原则
 
-1. **一张图 = 一个角色 × 一段场景**。同一人换目标就另起一张图，不要在一张图里塞多个角色。
+1. **一张图 = 一个角色 × 一个场景**。同一人换目标就另起一张图，不要在一张图里塞多个角色或场景。在主流程中，`journey.scenario_id` 必须等于 `discovery.json scenarios[].id`，角色必须等于该场景 `actor`；每个场景有且仅有一张旅程图。
 2. **事实/假设分标是硬纪律**。每填一条内容必须问来源：是观察/访谈/数据得出的**事实**，还是团队推测的**假设**。假设阶段在图上以橙色列 + "假设"徽标呈现，提醒优先验证。
 3. **对话产指令，脚本改状态**。LLM 不直接编辑 journey_map.json，而是生成结构化变更指令交给 `update_journey.py` 校验执行；渲染只读状态文件。这保证任何中断后都能从状态文件无损恢复。
 4. **情绪分五档**：2 非常积极 / 1 积极 / 0 中性 / -1 消极 / -2 非常消极。不知道就留空（未评估），不要为了填满而编。
+5. **主流程自动补建模式**：在 hgyjy 主流程中由**概念设计阶段**调用，遍历 discovery.json 的全部场景，分别在 `scenarios/<场景ID>/journey_map.json` 建图，并写入 `scenario_id`。可基于 analysis.json 与已有材料直接生成建议稿，不在每个字段处打断确认；没有事实依据的阶段必须标 `hypothesis`，未知情绪留空，未决问题汇总到 concept.json 的 `open_questions`。用户单独使用旅程图时仍按下方对话流程确认。
 
 ## 工作流程
 
@@ -95,7 +96,14 @@ python3 scripts/render_journey.py --input journey_map.json --output journey_map.
 | "这条其实是假设" | `set_stage` 的 `evidence:"hypothesis"` |
 | "删掉阶段 X" | `delete`（级联删除该阶段全部内容，删前向用户确认） |
 | "改角色/场景" | `set_journey`（提醒：改角色等于换图，建议另起新图） |
+| "痛点 X 已解决" | `resolve_pain`（value=痛点原文，移入 resolved_pains，图上划线标绿；建议复评该阶段情绪），误标用 `unresolve_pain` 撤销 |
 | "导出/重新生成图" | 重跑 render_journey.py |
+
+## 与故事地图的双向闭环（v1.1）
+
+- **正向**：journey_map.json 经 hgyjy-user-story 的 `import_journey.py` 导入为故事地图草稿（特性带 origin 溯源与 unverified 状态）。
+- **反向**：特性交付后，hgyjy-user-story 的 `export_to_journey.py` 生成 `resolve_pain` 回写草稿，痛点在旅程图上划线标绿；假设阶段人工验证后用 `set_stage evidence=fact` 降级为事实。
+- 回写草稿同样需转述摘要、审阅后再执行。
 
 ## 参考文件
 

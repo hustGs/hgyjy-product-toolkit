@@ -15,7 +15,8 @@
     "name": "工艺工程师首次使用 LPBF 知识智能体",
     "persona": "LPBF 工艺工程师，3 年设备调试经验…",
     "scenario": "新机型首件打印出现球化缺陷，需要在 2 小时内定位原因…",
-    "expectations": "像问有经验的师傅一样直接得到答案…"
+    "expectations": "像问有经验的师傅一样直接得到答案…",
+    "scenario_id": "S1"
   },
   "stages": [
     {
@@ -27,7 +28,8 @@
       "emotion": -1,
       "pain_points": ["缺陷术语口头化，担心检索不到匹配案例"],
       "opportunities": ["支持图片+参数表混合输入，自动提取关键工艺字段"],
-      "evidence": "fact"
+      "evidence": "fact",
+      "resolved_pains": []
     }
   ],
   "moments": [
@@ -46,6 +48,7 @@
 | persona | ✅ | 角色：具体到经验/技能/处境 |
 | scenario | ✅ | 场景与目标：含时间压力或约束 |
 | expectations | ✅ | 用户预期：心里期待什么样的体验 |
+| scenario_id | 主流程必填 | 来源场景 ID，必须等于 discovery.json 的 scenarios[].id；独立使用时可为空 |
 
 ### 阶段级（stages[]）
 
@@ -57,9 +60,10 @@
 | touchpoints | ✅ | 触点列表 |
 | thoughts | ✅ | 想法/疑问列表，原话式 |
 | emotion | ❌ | -2/-1/0/1/2 或 null（未评估） |
-| pain_points | ✅ | 痛点列表 |
+| pain_points | ✅ | 痛点列表（未解决） |
 | opportunities | ✅ | 机会点列表 |
 | evidence | ✅ | fact（事实）/ hypothesis（假设），默认 fact |
+| resolved_pains | ❌ | 已解决痛点列表（默认 []；resolve_pain 从 pain_points 移入，图上划线标绿） |
 
 ### 图级（moments[]）
 
@@ -72,7 +76,7 @@
 | op | 必填参数 | 可选参数 | 说明 |
 |----|---------|---------|------|
 | `init` | name | — | 创建状态文件；已存在需 `--force`；必须单独作为唯一指令 |
-| `set_journey` | 至少一个字段 | persona, scenario, expectations | 更新旅程信息字段（name 也支持，但改角色建议另起新图） |
+| `set_journey` | 至少一个字段 | persona, scenario, expectations, scenario_id | 更新旅程信息字段（name 也支持，但改角色或场景建议另起新图） |
 | `add_stage` | name | goal | 添加阶段（阶段名不可重） |
 | `set_stage` | stage | goal, emotion, evidence | 更新阶段属性；emotion 传 null 清空 |
 | `rename` | type=stage, stage, new_name | — | 阶段重命名（目标名不可与现有重复） |
@@ -82,6 +86,8 @@
 | `remove_item` | stage, field, index | — | 删除第 index 条（1-based） |
 | `add_moment` | value | — | 添加关键时刻（去重） |
 | `remove_moment` | index | — | 删除第 index 个关键时刻（1-based） |
+| `resolve_pain` | stage, value | — | 痛点标记已解决：pain_points → resolved_pains（value=痛点原文；交付回写闭环用，建议随后复评该阶段情绪） |
+| `unresolve_pain` | stage, value | — | 撤销已解决标记：resolved_pains → pain_points |
 
 - `field` 只接受：`actions` / `touchpoints` / `thoughts` / `pain_points` / `opportunities`
 - `evidence` 只接受：`fact` / `hypothesis`

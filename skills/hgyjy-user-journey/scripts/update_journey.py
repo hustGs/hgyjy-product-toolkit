@@ -24,7 +24,7 @@ EMOTION_LABELS = {-2: "非常消极", -1: "消极", 0: "中性", 1: "积极", 2:
 VALID_EVIDENCE = {"fact", "hypothesis"}
 EVIDENCE_LABELS = {"fact": "事实", "hypothesis": "假设"}
 
-JOURNEY_FIELDS = ("name", "persona", "scenario", "expectations")
+JOURNEY_FIELDS = ("name", "persona", "scenario", "expectations", "scenario_id")
 
 
 class OpError(Exception):
@@ -110,7 +110,7 @@ def op_set_journey(data, args):
     if not changed:
         raise OpError("set_journey 未提供任何字段")
     label = {"name": "旅程名称", "persona": "角色", "scenario": "场景与目标",
-             "expectations": "用户预期"}
+             "expectations": "用户预期", "scenario_id": "来源场景ID"}
     return data, "更新旅程信息: " + ", ".join(label[c] for c in changed)
 
 
@@ -123,7 +123,7 @@ def op_add_stage(data, args):
         "name": name, "goal": _s(args.get("goal"), "goal") or "",
         "actions": [], "touchpoints": [], "thoughts": [],
         "emotion": None, "pain_points": [], "opportunities": [],
-        "evidence": "fact",
+        "evidence": "fact", "resolved_pains": [],
     })
     return data, f"+ 阶段「{name}」"
 
@@ -234,6 +234,33 @@ def op_remove_moment(data, args):
     return data, f"- 关键时刻「{old}」"
 
 
+def op_resolve_pain(data, args):
+    """痛点标记已解决：pain_points → resolved_pains（交付回写闭环用）。"""
+    _req(args, "stage", "value")
+    s = _find_stage(data, args["stage"])
+    value = _s(args["value"], "value")
+    pains = s.setdefault("pain_points", [])
+    if value not in pains:
+        raise OpError(f"阶段「{s['name']}」痛点中不存在: '{value}'"
+                      f"（已在 resolved_pains 中或原文不匹配）")
+    pains.remove(value)
+    s.setdefault("resolved_pains", []).append(value)
+    return data, f"✓ 阶段「{s['name']}」痛点已解决: 「{value}」（建议复评该阶段情绪）"
+
+
+def op_unresolve_pain(data, args):
+    """撤销已解决标记：resolved_pains → pain_points。"""
+    _req(args, "stage", "value")
+    s = _find_stage(data, args["stage"])
+    value = _s(args["value"], "value")
+    resolved = s.setdefault("resolved_pains", [])
+    if value not in resolved:
+        raise OpError(f"阶段「{s['name']}」已解决痛点中不存在: '{value}'")
+    resolved.remove(value)
+    s.setdefault("pain_points", []).append(value)
+    return data, f"↩ 阶段「{s['name']}」痛点恢复未解决: 「{value}」"
+
+
 DISPATCH = {
     "set_journey": op_set_journey,
     "add_stage": op_add_stage,
@@ -245,6 +272,8 @@ DISPATCH = {
     "remove_item": op_remove_item,
     "add_moment": op_add_moment,
     "remove_moment": op_remove_moment,
+    "resolve_pain": op_resolve_pain,
+    "unresolve_pain": op_unresolve_pain,
 }
 
 

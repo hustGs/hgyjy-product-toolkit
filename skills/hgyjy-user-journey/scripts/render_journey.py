@@ -34,7 +34,7 @@ LIST_META = [
     ("opportunities", "机会点", "#059669"),
 ]
 
-JOURNEY_LABELS = [("persona", "角色"), ("scenario", "场景与目标"), ("expectations", "用户预期")]
+JOURNEY_LABELS = [("scenario_id", "来源场景ID"), ("persona", "角色"), ("scenario", "场景与目标"), ("expectations", "用户预期")]
 
 LIST_FIELDS_KEYS = ("actions", "touchpoints", "thoughts", "pain_points", "opportunities")
 
@@ -126,6 +126,11 @@ def render_stage_column(s):
         lis = "".join(f"<li>{e(x)}</li>" for x in items) or '<li class="empty">—</li>'
         parts.append(f'<div class="block" style="--blk:{color}"><div class="blkhead">{e(label)}</div>'
                      f'<ul>{lis}</ul></div>')
+    resolved = s.get("resolved_pains", [])
+    if resolved:
+        lis = "".join(f'<li class="resolved">✓ {e(x)}</li>' for x in resolved)
+        parts.append(f'<div class="block" style="--blk:#16a34a"><div class="blkhead">已解决痛点</div>'
+                     f'<ul>{lis}</ul></div>')
     parts.append(f'<div class="block" style="--blk:#b45309"><div class="blkhead">情绪</div>{emo_html}</div>')
     parts.append("</div>")
     return "".join(parts)
@@ -168,6 +173,12 @@ def main():
             for item in s.get(fld, []):
                 if not isinstance(item, str) or not item.strip():
                     errors.append(f"阶段「{s.get('name','?')}」的 {fld} 含空条目")
+        for item in s.get("resolved_pains", []):
+            if not isinstance(item, str) or not item.strip():
+                errors.append(f"阶段「{s.get('name','?')}」的 resolved_pains 含空条目")
+        overlap = set(s.get("pain_points", [])) & set(s.get("resolved_pains", []))
+        if overlap:
+            errors.append(f"阶段「{s.get('name','?')}」痛点同时处于未解决与已解决: {', '.join(sorted(overlap))}")
         emo = s.get("emotion")
         if emo is not None and emo not in EMOTION_META:
             errors.append(f"阶段「{s.get('name','?')}」情绪分非法: {emo}")
@@ -190,6 +201,7 @@ def main():
     n_opps = sum(len(s.get("opportunities", [])) for s in stages)
     n_hypo = sum(1 for s in stages if s.get("evidence") == "hypothesis")
     n_uneval = sum(1 for s in stages if s.get("emotion") is None)
+    n_resolved = sum(len(s.get("resolved_pains", [])) for s in stages)
 
     col_w = 250
     curve = render_curve_svg(stages, col_w)
@@ -209,7 +221,9 @@ def main():
         f'<div class="stat"><b>{len(stages)}</b><span>阶段</span></div>'
         f'<div class="stat"><b>{n_pains}</b><span>痛点</span></div>'
         f'<div class="stat"><b>{n_opps}</b><span>机会点</span></div>'
-        f'<div class="stat {"warn" if n_hypo else ""}"><b>{n_hypo}</b><span>假设阶段</span></div>'
+        + (f'<div class="stat resolved-stat"><b>{n_resolved}</b><span>已解决痛点</span></div>'
+           if n_resolved else "")
+        + f'<div class="stat {"warn" if n_hypo else ""}"><b>{n_hypo}</b><span>假设阶段</span></div>'
         f'<div class="stat {"warn" if n_uneval else ""}"><b>{n_uneval}</b><span>未评情绪</span></div>'
     )
 
@@ -265,6 +279,9 @@ svg.curve .dotface {{ font-size: 9px; }}
 .block li {{ font-size: 12.5px; padding: 3px 0 3px 12px; position: relative; line-height: 1.5; }}
 .block li::before {{ content: "·"; position: absolute; left: 2px; color: var(--blk); font-weight: 700; }}
 .block li.empty, li.empty {{ color: #cbd5e1; }}
+.block li.resolved {{ color: #16a34a; text-decoration: line-through; }}
+.block li.resolved::before {{ color: #16a34a; }}
+.stat.resolved-stat b {{ color: #16a34a; }}
 .emo-chip {{ display: inline-block; color: #fff; font-size: 12px; font-weight: 600;
              padding: 2px 10px; border-radius: 999px; }}
 .emo-none {{ font-size: 12px; color: #cbd5e1; }}
